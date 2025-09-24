@@ -1,0 +1,64 @@
+# GO SHOW – End-to-End MVP (Web)
+
+## 🎯 Goal
+Build a functional web MVP for GO SHOW, a real estate showing and lead-gen platform with role-based dashboards: **Agent**, **Client**, and **Admin**.
+
+## 🧱 Tech Stack
+- **Frontend**: React + TypeScript, Zustand, React Query, TailwindCSS
+- **Backend**: Node.js (Express or NestJS), PostgreSQL (with Prisma), file uploads (mock/local), basic email simulation (console)
+
+## 👤 Roles
+- **Agent**: License verification, manage listings & availability, view bookings & logs
+- **Client**: Browse listings, book showings, manage appointments
+- **Admin**: Full access — approve licenses, manage users, book showings, manage listings
+
+## ✅ Features
+
+### Auth
+- Email/password login & signup
+- Role-based routing & protected dashboards
+
+### Public Website
+- Landing page (SEO-friendly)
+- Public property listing
+- Booking flow starts after login
+
+### Agent Dashboard
+- Upload license + ID for verification
+- Property CRUD (image, price, address)
+- Set availability
+- Manage appointments
+- View showing log
+
+### Client Dashboard
+- Browse listings
+- Book appointments based on agent availability
+- Manage bookings
+
+### Admin Dashboard
+- Approve/reject agent licenses
+- View all users and appointments
+- Manage property listings
+- Book showings on behalf of clients
+
+## 🔐 Access Summary
+
+| Role   | Dashboard | Book Showing | Manage Listings | Approve Licenses |
+|--------|-----------|---------------|------------------|-------------------|
+| Agent  | ✅        | ❌            | ✅               | ❌                |
+| Client | ✅        | ✅            | ❌               | ❌                |
+| Admin  | ✅        | ✅            | ✅               | ✅                |
+
+## 📦 Data Models (PostgreSQL)
+- `users`: id, name, email, password_hash, role
+- `licenses`: id, agent_id, license_number, issuing_authority, expiry_date, status, document_path
+- `properties`: id, agent_id, title, address, price, image_url
+- `availability`: id, agent_id, property_id, datetime_slot
+- `appointments`: id, client_id, property_id, agent_id, status, scheduled_time
+
+## ✅ Deliverables
+- Role-based login and dashboards very nice, sleek and aesthestically pleasing designs, use tailwindcss as well 
+- Agent onboarding flow
+- Client property browsing + booking
+- Admin license review + full system access
+- Mobile-responsive UI

@@ -9,12 +9,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/navbar";
-import { Users, Building2, Calendar, CheckCircle, X, Eye, AlertTriangle } from "lucide-react";
+import { RejectionDialog } from "@/components/rejection-dialog";
+import { Users, Building2, Calendar, CheckCircle, X, Eye, AlertTriangle, Trash2 } from "lucide-react";
 
 export default function AdminDashboard() {
   const { user, logoutMutation } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
+  const [rejectionDialog, setRejectionDialog] = useState<{ open: boolean; licenseId: string | null }>({ open: false, licenseId: null });
 
   const { data: users = [] } = useQuery({
     queryKey: ["/api/admin/users"],
@@ -33,8 +35,8 @@ export default function AdminDashboard() {
   });
 
   const updateLicenseStatusMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const res = await apiRequest("PUT", `/api/admin/licenses/${id}/status`, { status });
+    mutationFn: async ({ id, status, rejectionReason }: { id: string; status: string; rejectionReason?: string }) => {
+      const res = await apiRequest("PUT", `/api/admin/licenses/${id}/status`, { status, rejectionReason });
       return res.json();
     },
     onSuccess: () => {
@@ -67,7 +69,30 @@ export default function AdminDashboard() {
   });
 
   const handleLicenseApproval = (licenseId: string, status: "approved" | "rejected") => {
-    updateLicenseStatusMutation.mutate({ id: licenseId, status });
+    if (status === "rejected") {
+      setRejectionDialog({ open: true, licenseId });
+    } else {
+      updateLicenseStatusMutation.mutate({ id: licenseId, status });
+    }
+  };
+
+  const handleDeleteProperty = async (propertyId: string) => {
+    if (!confirm("Are you sure you want to delete this property? This action cannot be undone.")) return;
+    
+    try {
+      await apiRequest("DELETE", `/api/properties/${propertyId}`);
+      toast({
+        title: "Property deleted",
+        description: "The property has been removed from the platform.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+    } catch (error: any) {
+      toast({
+        title: "Delete failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -440,10 +465,21 @@ export default function AdminDashboard() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Button size="sm" variant="outline" data-testid={`button-view-property-${property.id}`}>
-                            <Eye className="w-3 h-3 mr-1" />
-                            View
-                          </Button>
+                          <div className="flex space-x-2">
+                            <Button size="sm" variant="outline" data-testid={`button-view-property-${property.id}`}>
+                              <Eye className="w-3 h-3 mr-1" />
+                              View
+                            </Button>
+                            <Button 
+                              size="sm" 
+                              variant="destructive"
+                              onClick={() => handleDeleteProperty(property.id)}
+                              data-testid={`button-delete-property-${property.id}`}
+                            >
+                              <Trash2 className="w-3 h-3 mr-1" />
+                              Delete
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -514,6 +550,21 @@ export default function AdminDashboard() {
           </TabsContent>
         </Tabs>
       </div>
+      
+      <RejectionDialog
+        open={rejectionDialog.open}
+        onOpenChange={(open) => setRejectionDialog({ open: open, licenseId: open ? rejectionDialog.licenseId : null })}
+        onConfirm={(reason) => {
+          if (rejectionDialog.licenseId && reason && reason.trim()) {
+            updateLicenseStatusMutation.mutate({
+              id: rejectionDialog.licenseId,
+              status: "rejected",
+              rejectionReason: reason.trim()
+            });
+          }
+        }}
+        loading={updateLicenseStatusMutation.isPending}
+      />
     </div>
   );
 }

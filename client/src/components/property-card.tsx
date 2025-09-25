@@ -1,22 +1,26 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Heart, MapPin, Bed, Bath, Square, Edit } from "lucide-react";
+import { Heart, MapPin, Bed, Bath, Square, Edit, Trash2 } from "lucide-react";
 
 interface PropertyCardProps {
   property: any;
   showBooking?: boolean;
   showEdit?: boolean;
+  showDelete?: boolean;
   onBooking?: () => void;
   onEdit?: () => void;
+  onDelete?: () => void;
 }
 
 export default function PropertyCard({ 
   property, 
   showBooking = false, 
   showEdit = false,
+  showDelete = false,
   onBooking,
-  onEdit 
+  onEdit,
+  onDelete
 }: PropertyCardProps) {
   const getStatusBadge = () => {
     if (property.isActive === false) {
@@ -101,6 +105,17 @@ export default function PropertyCard({
               >
                 <Edit className="w-4 h-4 mr-1" />
                 Edit
+              </Button>
+            )}
+            {showDelete && (
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={onDelete}
+                data-testid={`button-delete-property-${property.id}`}
+              >
+                <Trash2 className="w-4 h-4 mr-1" />
+                Delete
               </Button>
             )}
             {showBooking && (

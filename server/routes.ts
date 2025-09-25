@@ -1,9 +1,30 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import multer from "multer";
+import path from "path";
 import { setupAuth } from "./auth";
 import { storage } from "./storage";
 import { insertPropertySchema, insertAppointmentSchema, insertLicenseSchema } from "@shared/schema";
 import { z } from "zod";
+
+// Configure multer for file uploads
+const upload = multer({
+  dest: 'uploads/',
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = /jpeg|jpg|png|pdf/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = allowedTypes.test(file.mimetype);
+    
+    if (mimetype && extname) {
+      return cb(null, true);
+    } else {
+      cb(new Error('Only PDF, JPG, JPEG, and PNG files are allowed'));
+    }
+  },
+});
 
 export function registerRoutes(app: Express): Server {
   // Setup authentication routes
@@ -34,6 +55,16 @@ export function registerRoutes(app: Express): Server {
   app.post("/api/properties", async (req, res) => {
     if (!req.isAuthenticated() || req.user?.role !== "agent") {
       return res.status(403).json({ error: "Only agents can create properties" });
+    }
+
+    // Check if agent has approved license
+    try {
+      const license = await storage.getLicenseByAgentId(req.user.id);
+      if (!license || license.status !== "approved") {
+        return res.status(403).json({ error: "Approved license required to create properties" });
+      }
+    } catch (error) {
+      return res.status(500).json({ error: "Failed to verify license status" });
     }
 
     try {
@@ -175,7 +206,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/license", async (req, res) => {
+  app.post("/api/license", upload.single('document'), async (req, res) => {
     if (!req.isAuthenticated() || req.user?.role !== "agent") {
       return res.status(403).json({ error: "Only agents can submit license applications" });
     }
@@ -184,6 +215,9 @@ export function registerRoutes(app: Express): Server {
       const licenseData = insertLicenseSchema.parse({
         ...req.body,
         agentId: req.user.id,
+        issueDate: new Date(req.body.issueDate),
+        expiryDate: new Date(req.body.expiryDate),
+        documentPath: req.file?.path || null,
       });
       const license = await storage.createLicense(licenseData);
       res.status(201).json(license);
@@ -215,12 +249,17 @@ export function registerRoutes(app: Express): Server {
     }
 
     try {
-      const { status } = req.body;
+      const { status, rejectionReason } = req.body;
+      
       if (!["pending", "approved", "rejected"].includes(status)) {
         return res.status(400).json({ error: "Invalid status" });
       }
 
-      const license = await storage.updateLicenseStatus(req.params.id, status);
+      if (status === "rejected" && (!rejectionReason || rejectionReason.trim() === "")) {
+        return res.status(400).json({ error: "Rejection reason is required" });
+      }
+
+      const license = await storage.updateLicenseStatus(req.params.id, status, rejectionReason);
       if (!license) {
         return res.status(404).json({ error: "License not found" });
       }

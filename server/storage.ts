@@ -33,7 +33,7 @@ export interface IStorage {
   // License methods
   getLicenseByAgentId(agentId: string): Promise<License | undefined>;
   createLicense(license: InsertLicense): Promise<License>;
-  updateLicenseStatus(id: string, status: "pending" | "approved" | "rejected"): Promise<License | undefined>;
+  updateLicenseStatus(id: string, status: "pending" | "approved" | "rejected", rejectionReason?: string): Promise<License | undefined>;
   getPendingLicenses(): Promise<(License & { agent: User })[]>;
 
   // Property methods
@@ -99,17 +99,41 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createLicense(insertLicense: InsertLicense): Promise<License> {
-    const [license] = await db
-      .insert(licenses)
-      .values(insertLicense)
-      .returning();
-    return license;
+    // Check if agent has existing license to increment submission count
+    const existingLicense = await this.getLicenseByAgentId(insertLicense.agentId);
+    const submissionCount = existingLicense ? (existingLicense.submissionCount || 0) + 1 : 1;
+    
+    // If resubmission, update existing license, otherwise create new
+    if (existingLicense) {
+      const [license] = await db
+        .update(licenses)
+        .set({
+          ...insertLicense,
+          submissionCount,
+          status: "pending",
+          rejectionReason: null
+        })
+        .where(eq(licenses.id, existingLicense.id))
+        .returning();
+      return license;
+    } else {
+      const [license] = await db
+        .insert(licenses)
+        .values({ ...insertLicense, submissionCount })
+        .returning();
+      return license;
+    }
   }
 
-  async updateLicenseStatus(id: string, status: "pending" | "approved" | "rejected"): Promise<License | undefined> {
+  async updateLicenseStatus(id: string, status: "pending" | "approved" | "rejected", rejectionReason?: string): Promise<License | undefined> {
+    const updateData: any = { status };
+    if (status === "rejected" && rejectionReason) {
+      updateData.rejectionReason = rejectionReason;
+    }
+    
     const [license] = await db
       .update(licenses)
-      .set({ status })
+      .set(updateData)
       .where(eq(licenses.id, id))
       .returning();
     return license || undefined;

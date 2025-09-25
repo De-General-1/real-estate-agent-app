@@ -26,6 +26,8 @@ export const licenses = pgTable("licenses", {
   expiryDate: timestamp("expiry_date").notNull(),
   status: licenseStatusEnum("status").notNull().default("pending"),
   documentPath: text("document_path"),
+  rejectionReason: text("rejection_reason"),
+  submissionCount: integer("submission_count").default(1).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

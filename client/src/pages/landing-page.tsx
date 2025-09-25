@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,10 +22,10 @@ export default function LandingPage() {
               </div>
             </div>
             <div className="flex items-center space-x-4">
-              <Link href="/auth">
+              <Link to="/auth">
                 <Button variant="outline">Sign In</Button>
               </Link>
-              <Link href="/auth">
+              <Link to="/auth">
                 <Button>Get Started</Button>
               </Link>
             </div>
@@ -45,7 +45,7 @@ export default function LandingPage() {
               Connect agents and clients with our intelligent scheduling platform. Manage properties, book showings, and grow your business seamlessly.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/auth">
+              <Link to="/auth">
                 <Button size="lg" className="bg-background text-foreground hover:bg-secondary">
                   Get Started
                 </Button>
@@ -185,7 +185,7 @@ export default function LandingPage() {
           )}
 
           <div className="text-center mt-12">
-            <Link href="/auth">
+            <Link to="/auth">
               <Button size="lg">
                 View All Properties
                 <ChevronRight className="ml-2 h-4 w-4" />

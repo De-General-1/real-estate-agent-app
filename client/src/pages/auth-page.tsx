@@ -1,19 +1,19 @@
-import { useState } from "react";
-import { useLocation } from "wouter";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@/components/ui/button";
+import { useNavigation } from "@/hooks/use-navigation";
+import { LoadingButton } from "@/components/loading-states";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Link } from "wouter";
+import { Link } from "react-router-dom";
 import { Building2, Users, Shield, Home } from "lucide-react";
 
 export default function AuthPage() {
-  const [, setLocation] = useLocation();
   const { user, loginMutation, registerMutation } = useAuth();
+  const { navigateToRole } = useNavigation();
   const [loginData, setLoginData] = useState({ email: "", password: "" });
   const [registerData, setRegisterData] = useState({ 
     name: "", 
@@ -23,20 +23,17 @@ export default function AuthPage() {
   });
 
   // Redirect if already logged in
-  if (user) {
-    const redirectPath = user.role === "agent" ? "/agent" : 
-                        user.role === "admin" ? "/admin" : "/client";
-    setLocation(redirectPath);
-    return null;
-  }
+  useEffect(() => {
+    if (user) {
+      navigateToRole(user.role);
+    }
+  }, [user, navigateToRole]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await loginMutation.mutateAsync(loginData);
-      const redirectPath = user?.role === "agent" ? "/agent" : 
-                          user?.role === "admin" ? "/admin" : "/client";
-      setLocation(redirectPath);
+      const loggedInUser = await loginMutation.mutateAsync(loginData);
+      navigateToRole(loggedInUser.role);
     } catch (error) {
       // Error handled by mutation
     }
@@ -46,9 +43,7 @@ export default function AuthPage() {
     e.preventDefault();
     try {
       await registerMutation.mutateAsync(registerData);
-      const redirectPath = registerData.role === "agent" ? "/agent" : 
-                          registerData.role === "admin" ? "/admin" : "/client";
-      setLocation(redirectPath);
+      navigateToRole(registerData.role);
     } catch (error) {
       // Error handled by mutation
     }
@@ -60,7 +55,7 @@ export default function AuthPage() {
       <div className="flex-1 flex items-center justify-center p-8 bg-background">
         <div className="w-full max-w-md space-y-8">
           <div className="text-center">
-            <Link href="/">
+            <Link to="/">
               <h1 className="text-3xl font-bold text-primary mb-2">GO SHOW</h1>
             </Link>
             <p className="text-muted-foreground">Access your real estate dashboard</p>
@@ -108,14 +103,14 @@ export default function AuthPage() {
                       <Checkbox id="remember" />
                       <Label htmlFor="remember" className="text-sm">Remember me</Label>
                     </div>
-                    <Button 
+                    <LoadingButton 
                       type="submit" 
                       className="w-full" 
-                      disabled={loginMutation.isPending}
+                      loading={loginMutation.isPending}
                       data-testid="button-login"
                     >
-                      {loginMutation.isPending ? "Signing in..." : "Sign In"}
-                    </Button>
+                      Sign In
+                    </LoadingButton>
                   </form>
                 </CardContent>
               </Card>
@@ -169,28 +164,28 @@ export default function AuthPage() {
                       <Label htmlFor="register-role">I am a...</Label>
                       <Select 
                         value={registerData.role} 
+                        defaultValue="client"
                         onValueChange={(value: "agent" | "client" | "admin") => 
                           setRegisterData(prev => ({ ...prev, role: value }))
                         }
                       >
                         <SelectTrigger data-testid="select-register-role">
-                          <SelectValue />
+                          <SelectValue placeholder="Select your role" />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="client">Property Buyer/Renter</SelectItem>
                           <SelectItem value="agent">Real Estate Agent</SelectItem>
-                          <SelectItem value="admin">Administrator</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
-                    <Button 
+                    <LoadingButton 
                       type="submit" 
                       className="w-full" 
-                      disabled={registerMutation.isPending}
+                      loading={registerMutation.isPending}
                       data-testid="button-register"
                     >
-                      {registerMutation.isPending ? "Creating account..." : "Create Account"}
-                    </Button>
+                      Create Account
+                    </LoadingButton>
                   </form>
                 </CardContent>
               </Card>

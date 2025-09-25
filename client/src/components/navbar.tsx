@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { 
   DropdownMenu, 
@@ -30,7 +30,7 @@ export default function Navbar({ user, onLogout, title }: NavbarProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
           <div className="flex items-center">
-            <Link href="/">
+            <Link to="/">
               <h1 className="text-xl font-bold text-primary">GO SHOW</h1>
             </Link>
             {title && (

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
+import { LoadingButton } from "@/components/loading-states";
 import { Button } from "@/components/ui/button";
+import { LicenseForm } from "@/components/license-form";
+import { PropertyForm } from "@/components/property-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,32 +14,120 @@ import Navbar from "@/components/navbar";
 import PropertyCard from "@/components/property-card";
 import { Building2, Calendar, Users, DollarSign, CheckCircle, Clock, Plus } from "lucide-react";
 
+interface Property {
+  id: string;
+  title: string;
+  price: string;
+  bedrooms: number;
+  bathrooms: number;
+  squareFootage?: number;
+  address: string;
+  description: string;
+  imageUrl?: string;
+  isActive: boolean;
+  agentId: string;
+  createdAt: string;
+}
+
+interface Appointment {
+  id: string;
+  scheduledTime: string;
+  status: "scheduled" | "completed" | "cancelled";
+  property: Property;
+  client: { id: string; name: string; email: string };
+  agent: { id: string; name: string; email: string };
+  propertyId: string;
+  clientId: string;
+  agentId: string;
+}
+
+interface License {
+  id: string;
+  licenseNumber: string;
+  issuingAuthority: string;
+  issueDate: string;
+  expiryDate: string;
+  status: "pending" | "approved" | "rejected";
+  rejectionReason?: string;
+  submissionCount?: number;
+  agentId: string;
+  documentPath?: string;
+  createdAt: string;
+}
+
 export default function AgentDashboard() {
   const { user, logoutMutation } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
+  const [showPropertyForm, setShowPropertyForm] = useState(false);
+  const [editingProperty, setEditingProperty] = useState<Property | null>(null);
 
-  const { data: properties = [] } = useQuery({
+  const { data: properties = [] } = useQuery<Property[]>({
     queryKey: ["/api/agent/properties"],
   });
 
-  const { data: appointments = [] } = useQuery({
+  const { data: appointments = [] } = useQuery<Appointment[]>({
     queryKey: ["/api/appointments"],
   });
 
-  const { data: license } = useQuery({
+  const { data: license } = useQuery<License | null>({
     queryKey: ["/api/license"],
   });
+
+  const isLicenseApproved = license?.status === "approved";
+
+  const handleAddProperty = () => {
+    if (!isLicenseApproved) {
+      toast({
+        title: "License Required",
+        description: "You need an approved license to create properties. Please submit or wait for license approval.",
+        variant: "destructive",
+      });
+      setActiveTab("license");
+      return;
+    }
+    setEditingProperty(null);
+    setShowPropertyForm(true);
+  };
+
+  const handleEditProperty = (property: Property) => {
+    setEditingProperty(property);
+    setShowPropertyForm(true);
+  };
+
+  const handleDeleteProperty = async (propertyId: string) => {
+    if (!confirm("Are you sure you want to delete this property?")) return;
+    
+    try {
+      await apiRequest("DELETE", `/api/properties/${propertyId}`);
+      toast({
+        title: "Property deleted",
+        description: "The property has been removed from your listings.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/agent/properties"] });
+    } catch (error: any) {
+      toast({
+        title: "Delete failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleFormClose = () => {
+    setShowPropertyForm(false);
+    setEditingProperty(null);
+  };
 
   if (user?.role !== "agent") {
     return <div>Access denied. Agent role required.</div>;
   }
 
-  const upcomingAppointments = appointments.filter((apt: any) => 
+  const upcomingAppointments = appointments.filter((apt) => 
     apt.status === "scheduled" && new Date(apt.scheduledTime) > new Date()
   );
 
-  const thisWeekAppointments = upcomingAppointments.filter((apt: any) => {
+  const thisWeekAppointments = upcomingAppointments.filter((apt) => {
     const aptDate = new Date(apt.scheduledTime);
     const today = new Date();
     const weekFromNow = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -133,7 +224,7 @@ export default function AgentDashboard() {
                     <div className="ml-5 w-0 flex-1">
                       <p className="text-sm font-medium text-muted-foreground">Total Listings Value</p>
                       <p className="text-2xl font-semibold text-foreground" data-testid="stat-value">
-                        ${properties.reduce((sum: number, p: any) => sum + parseFloat(p.price), 0).toLocaleString()}
+                        ${properties.reduce((sum: number, p) => sum + parseFloat(p.price), 0).toLocaleString()}
                       </p>
                     </div>
                   </div>
@@ -168,7 +259,7 @@ export default function AgentDashboard() {
                 <CardContent>
                   {upcomingAppointments.length > 0 ? (
                     <div className="space-y-4">
-                      {upcomingAppointments.slice(0, 5).map((appointment: any) => (
+                      {upcomingAppointments.slice(0, 5).map((appointment) => (
                         <div key={appointment.id} className="flex items-center space-x-3" data-testid={`appointment-${appointment.id}`}>
                           <div className="flex-shrink-0">
                             <div className="w-10 h-10 bg-muted rounded-lg flex items-center justify-center">
@@ -202,8 +293,8 @@ export default function AgentDashboard() {
                 <CardContent>
                   {properties.length > 0 ? (
                     <div className="space-y-4">
-                      {properties.slice(0, 5).map((property: any) => {
-                        const propertyAppointments = appointments.filter((apt: any) => apt.propertyId === property.id);
+                      {properties.slice(0, 5).map((property) => {
+                        const propertyAppointments = appointments.filter((apt) => apt.propertyId === property.id);
                         return (
                           <div key={property.id} className="flex items-center space-x-3" data-testid={`property-performance-${property.id}`}>
                             <div className="flex-1 min-w-0">
@@ -233,37 +324,57 @@ export default function AgentDashboard() {
                 <h2 className="text-2xl font-bold text-foreground">Your Properties</h2>
                 <p className="text-muted-foreground">Manage your property listings</p>
               </div>
-              <Button data-testid="button-add-property">
+              <LoadingButton 
+                onClick={handleAddProperty}
+                data-testid="button-add-property"
+              >
                 <Plus className="w-4 h-4 mr-2" />
                 Add Property
-              </Button>
+              </LoadingButton>
             </div>
 
-            {properties.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {properties.map((property: any) => (
-                  <PropertyCard 
-                    key={property.id} 
-                    property={{ ...property, agent: user }} 
-                    showBooking={false}
-                    showEdit={true}
-                  />
-                ))}
-              </div>
+            {showPropertyForm ? (
+              <PropertyForm 
+                property={editingProperty || undefined}
+                mode={editingProperty ? "edit" : "create"}
+                onSuccess={handleFormClose}
+                onCancel={handleFormClose}
+              />
             ) : (
-              <Card>
-                <CardContent className="text-center py-12">
-                  <Building2 className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-foreground mb-2">No properties yet</h3>
-                  <p className="text-muted-foreground mb-4">
-                    Start building your portfolio by adding your first property listing.
-                  </p>
-                  <Button data-testid="button-add-first-property">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Your First Property
-                  </Button>
-                </CardContent>
-              </Card>
+              <>
+                {properties.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {properties.map((property) => (
+                      <PropertyCard 
+                        key={property.id} 
+                        property={{ ...property, agent: user }} 
+                        showBooking={false}
+                        showEdit={true}
+                        showDelete={true}
+                        onEdit={() => handleEditProperty(property)}
+                        onDelete={() => handleDeleteProperty(property.id)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <Card>
+                    <CardContent className="text-center py-12">
+                      <Building2 className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+                      <h3 className="text-lg font-medium text-foreground mb-2">No properties yet</h3>
+                      <p className="text-muted-foreground mb-4">
+                        Start building your portfolio by adding your first property listing.
+                      </p>
+                      <LoadingButton 
+                        onClick={handleAddProperty}
+                        data-testid="button-add-first-property"
+                      >
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add Your First Property
+                      </LoadingButton>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
             )}
           </TabsContent>
 
@@ -275,7 +386,7 @@ export default function AgentDashboard() {
 
             {appointments.length > 0 ? (
               <div className="space-y-4">
-                {appointments.map((appointment: any) => (
+                {appointments.map((appointment) => (
                   <Card key={appointment.id} data-testid={`appointment-card-${appointment.id}`}>
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between">
@@ -346,6 +457,12 @@ export default function AgentDashboard() {
                               {license.status === "pending" && "Your license is being reviewed by our team"}
                               {license.status === "rejected" && "Your license application was rejected"}
                             </p>
+                            {license.status === "rejected" && license.rejectionReason && (
+                              <div className="mt-2 p-3 bg-destructive/10 border border-destructive/20 rounded-md">
+                                <p className="text-sm font-medium text-destructive">Rejection Reason:</p>
+                                <p className="text-sm text-destructive/80">{license.rejectionReason}</p>
+                              </div>
+                            )}
                           </div>
                         </div>
                         <Badge 
@@ -386,21 +503,32 @@ export default function AgentDashboard() {
                             {new Date(license.expiryDate).toLocaleDateString()}
                           </dd>
                         </div>
+                        {license.submissionCount && license.submissionCount > 1 && (
+                          <div>
+                            <dt className="text-sm font-medium text-muted-foreground">Submission Count</dt>
+                            <dd className="mt-1 text-sm text-foreground">{license.submissionCount}</dd>
+                          </div>
+                        )}
                       </dl>
                     </CardContent>
                   </Card>
+                  
+                  {license.status === "rejected" && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Resubmit License</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-sm text-muted-foreground mb-4">
+                          You can resubmit your license application with corrected information.
+                        </p>
+                        <LicenseForm onSuccess={() => window.location.reload()} isResubmission={true} />
+                      </CardContent>
+                    </Card>
+                  )}
                 </div>
               ) : (
-                <Card>
-                  <CardContent className="text-center py-12">
-                    <CheckCircle className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-                    <h3 className="text-lg font-medium text-foreground mb-2">License verification required</h3>
-                    <p className="text-muted-foreground mb-4">
-                      Submit your real estate license for verification to start listing properties.
-                    </p>
-                    <Button data-testid="button-submit-license">Submit License</Button>
-                  </CardContent>
-                </Card>
+                <LicenseForm onSuccess={() => window.location.reload()} />
               )}
             </div>
           </TabsContent>

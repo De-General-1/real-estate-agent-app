@@ -7,6 +7,7 @@ import { z } from "zod";
 export const roleEnum = pgEnum("role", ["agent", "client", "admin"]);
 export const licenseStatusEnum = pgEnum("license_status", ["pending", "approved", "rejected"]);
 export const appointmentStatusEnum = pgEnum("appointment_status", ["scheduled", "completed", "cancelled"]);
+export const propertyStatusEnum = pgEnum("property_status", ["draft", "active", "pending", "sold", "withdrawn"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -42,6 +43,9 @@ export const properties = pgTable("properties", {
   bathrooms: integer("bathrooms").notNull(),
   squareFootage: integer("square_footage"),
   imageUrl: text("image_url"),
+  status: propertyStatusEnum("status").notNull().default("draft"),
+  statusChangedAt: timestamp("status_changed_at").defaultNow().notNull(),
+  statusChangedBy: varchar("status_changed_by").references(() => users.id),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -52,6 +56,26 @@ export const availability = pgTable("availability", {
   propertyId: varchar("property_id").notNull().references(() => properties.id),
   datetimeSlot: timestamp("datetime_slot").notNull(),
   isAvailable: boolean("is_available").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const propertyImages = pgTable("property_images", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  propertyId: varchar("property_id").notNull().references(() => properties.id, { onDelete: "cascade" }),
+  imageUrl: text("image_url").notNull(),
+  altText: text("alt_text"),
+  displayOrder: integer("display_order").default(0).notNull(),
+  isPrimary: boolean("is_primary").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const propertyStatusHistory = pgTable("property_status_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  propertyId: varchar("property_id").notNull().references(() => properties.id, { onDelete: "cascade" }),
+  oldStatus: propertyStatusEnum("old_status"),
+  newStatus: propertyStatusEnum("new_status").notNull(),
+  changedBy: varchar("changed_by").notNull().references(() => users.id),
+  reason: text("reason"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -87,8 +111,32 @@ export const propertiesRelations = relations(properties, ({ one, many }) => ({
     fields: [properties.agentId],
     references: [users.id],
   }),
+  statusChangedByUser: one(users, {
+    fields: [properties.statusChangedBy],
+    references: [users.id],
+  }),
+  images: many(propertyImages),
   availability: many(availability),
   appointments: many(appointments),
+  statusHistory: many(propertyStatusHistory),
+}));
+
+export const propertyStatusHistoryRelations = relations(propertyStatusHistory, ({ one }) => ({
+  property: one(properties, {
+    fields: [propertyStatusHistory.propertyId],
+    references: [properties.id],
+  }),
+  changedByUser: one(users, {
+    fields: [propertyStatusHistory.changedBy],
+    references: [users.id],
+  }),
+}));
+
+export const propertyImagesRelations = relations(propertyImages, ({ one }) => ({
+  property: one(properties, {
+    fields: [propertyImages.propertyId],
+    references: [properties.id],
+  }),
 }));
 
 export const availabilityRelations = relations(availability, ({ one }) => ({
@@ -130,6 +178,19 @@ export const insertLicenseSchema = createInsertSchema(licenses).omit({
   createdAt: true,
 });
 
+// License submission schema for API (excludes agentId, handles date strings)
+export const licenseSubmissionSchema = createInsertSchema(licenses).omit({
+  id: true,
+  agentId: true,
+  createdAt: true,
+  status: true,
+  submissionCount: true,
+}).extend({
+  issueDate: z.string().transform(str => new Date(str)),
+  expiryDate: z.string().transform(str => new Date(str)),
+  documentPath: z.string().nullable().optional(),
+});
+
 export const insertPropertySchema = createInsertSchema(properties).omit({
   id: true,
   createdAt: true,
@@ -145,14 +206,30 @@ export const insertAppointmentSchema = createInsertSchema(appointments).omit({
   createdAt: true,
 });
 
+export const insertPropertyImageSchema = createInsertSchema(propertyImages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertPropertyStatusHistorySchema = createInsertSchema(propertyStatusHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type License = typeof licenses.$inferSelect;
 export type InsertLicense = z.infer<typeof insertLicenseSchema>;
+export type LicenseSubmission = z.infer<typeof licenseSubmissionSchema>;
 export type Property = typeof properties.$inferSelect;
 export type InsertProperty = z.infer<typeof insertPropertySchema>;
 export type Availability = typeof availability.$inferSelect;
 export type InsertAvailability = z.infer<typeof insertAvailabilitySchema>;
 export type Appointment = typeof appointments.$inferSelect;
 export type InsertAppointment = z.infer<typeof insertAppointmentSchema>;
+export type PropertyImage = typeof propertyImages.$inferSelect;
+export type InsertPropertyImage = z.infer<typeof insertPropertyImageSchema>;
+export type PropertyStatusHistory = typeof propertyStatusHistory.$inferSelect;
+export type InsertPropertyStatusHistory = z.infer<typeof insertPropertyStatusHistorySchema>;
+export type PropertyStatus = typeof propertyStatusEnum.enumValues[number];

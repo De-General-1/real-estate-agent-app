@@ -1,18 +1,18 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import { LoadingButton } from "@/components/loading-states";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { LicenseForm } from "@/components/license-form";
 import { PropertyForm } from "@/components/property-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import DashboardNav from "@/components/dashboard-nav";
+import DashboardStats from "@/components/dashboard-stats";
+import DashboardSection from "@/components/dashboard-section";
+import PropertyCard from "@/components/property-card";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import Navbar from "@/components/navbar";
-import PropertyCard from "@/components/property-card";
-import { Building2, Calendar, Users, DollarSign, CheckCircle, Clock, Plus } from "lucide-react";
+import { Building2, Calendar, DollarSign, TrendingUp, CheckCircle, Clock, Plus, Home, CalendarDays, Award } from "lucide-react";
+import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
 
 interface Property {
   id: string;
@@ -58,9 +58,8 @@ interface License {
 export default function AgentDashboard() {
   const { user, logoutMutation } = useAuth();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState("overview");
   const [showPropertyForm, setShowPropertyForm] = useState(false);
-  const [editingProperty, setEditingProperty] = useState<Property | null>(null);
+  const [editingProperty, setEditingProperty] = useState<any>(null);
 
   const { data: properties = [] } = useQuery<Property[]>({
     queryKey: ["/api/agent/properties"],
@@ -83,21 +82,20 @@ export default function AgentDashboard() {
         description: "You need an approved license to create properties. Please submit or wait for license approval.",
         variant: "destructive",
       });
-      setActiveTab("license");
       return;
     }
     setEditingProperty(null);
     setShowPropertyForm(true);
   };
 
-  const handleEditProperty = (property: Property) => {
+  const handleEditProperty = (property: any) => {
     setEditingProperty(property);
     setShowPropertyForm(true);
   };
 
   const handleDeleteProperty = async (propertyId: string) => {
     if (!confirm("Are you sure you want to delete this property?")) return;
-    
+
     try {
       await apiRequest("DELETE", `/api/properties/${propertyId}`);
       toast({
@@ -123,8 +121,8 @@ export default function AgentDashboard() {
     return <div>Access denied. Agent role required.</div>;
   }
 
-  const upcomingAppointments = appointments.filter((apt) => 
-    apt.status === "scheduled" && new Date(apt.scheduledTime) > new Date()
+  const upcomingAppointments = appointments.filter(
+    (apt) => apt.status === "scheduled" && new Date(apt.scheduledTime) > new Date()
   );
 
   const thisWeekAppointments = upcomingAppointments.filter((apt) => {
@@ -134,405 +132,279 @@ export default function AgentDashboard() {
     return aptDate >= today && aptDate <= weekFromNow;
   });
 
+  const navItems = [
+    { label: "Overview", path: "/agent", icon: Home },
+    { label: "Properties", path: "/agent/properties", icon: Building2 },
+    { label: "Appointments", path: "/agent/appointments", icon: CalendarDays },
+    { label: "License", path: "/agent/license", icon: Award },
+  ];
+
+  const stats = [
+    {
+      title: "Active Properties",
+      value: properties.length,
+      icon: Building2,
+      color: "bg-blue-500",
+      trend: { value: "+2 this month", isPositive: true },
+    },
+    {
+      title: "This Week's Showings",
+      value: thisWeekAppointments.length,
+      icon: Calendar,
+      color: "bg-green-500",
+      trend: { value: "+5 from last week", isPositive: true },
+    },
+    {
+      title: "Total Listings Value",
+      value: `$${properties
+        .reduce((sum: number, p) => sum + (typeof p.price === 'string' ? parseFloat(p.price) : p.price), 0)
+        .toLocaleString()}`,
+      icon: DollarSign,
+      color: "bg-purple-500",
+    },
+    {
+      title: "Conversion Rate",
+      value: "24%",
+      icon: TrendingUp,
+      color: "bg-orange-500",
+      trend: { value: "+3% this month", isPositive: true },
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-background">
-      <Navbar 
-        user={user} 
-        onLogout={() => logoutMutation.mutate()} 
-        title="Agent Dashboard"
+    <div className="min-h-screen bg-gray-50">
+      <DashboardNav
+        user={user}
+        onLogout={() => logoutMutation.mutate()}
+        navItems={navItems}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">
-            Welcome back, {user.name}
-          </h1>
-          <div className="flex items-center space-x-2">
-            {license?.status === "approved" ? (
-              <Badge className="bg-chart-2 text-white">
-                <CheckCircle className="w-3 h-3 mr-1" />
-                Verified Agent
-              </Badge>
-            ) : license?.status === "pending" ? (
-              <Badge variant="secondary">
-                <Clock className="w-3 h-3 mr-1" />
-                License Pending
-              </Badge>
-            ) : (
-              <Badge variant="destructive">
-                License Required
-              </Badge>
-            )}
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-2">
+                Welcome back, {user.name}
+              </h1>
+              <div className="flex items-center space-x-2">
+                {license?.status === "approved" ? (
+                  <Badge className="bg-green-500 text-white">
+                    <CheckCircle className="w-3 h-3 mr-1" />
+                    Verified Agent
+                  </Badge>
+                ) : license?.status === "pending" ? (
+                  <Badge className="bg-yellow-500 text-white">
+                    <Clock className="w-3 h-3 mr-1" />
+                    License Pending
+                  </Badge>
+                ) : (
+                  <Badge className="bg-red-500 text-white">License Required</Badge>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-8">
-            <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
-            <TabsTrigger value="properties" data-testid="tab-properties">Properties</TabsTrigger>
-            <TabsTrigger value="appointments" data-testid="tab-appointments">Appointments</TabsTrigger>
-            <TabsTrigger value="license" data-testid="tab-license">License</TabsTrigger>
-          </TabsList>
+        {/* Stats */}
+        <DashboardStats stats={stats} />
 
-          <TabsContent value="overview">
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                      <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
-                        <Building2 className="w-4 h-4 text-primary-foreground" />
-                      </div>
-                    </div>
-                    <div className="ml-5 w-0 flex-1">
-                      <p className="text-sm font-medium text-muted-foreground">Active Properties</p>
-                      <p className="text-2xl font-semibold text-foreground" data-testid="stat-properties">
-                        {properties.length}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                      <div className="w-8 h-8 bg-chart-2 rounded-md flex items-center justify-center">
-                        <Calendar className="w-4 h-4 text-white" />
-                      </div>
-                    </div>
-                    <div className="ml-5 w-0 flex-1">
-                      <p className="text-sm font-medium text-muted-foreground">This Week's Showings</p>
-                      <p className="text-2xl font-semibold text-foreground" data-testid="stat-showings">
-                        {thisWeekAppointments.length}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                      <div className="w-8 h-8 bg-chart-1 rounded-md flex items-center justify-center">
-                        <DollarSign className="w-4 h-4 text-white" />
-                      </div>
-                    </div>
-                    <div className="ml-5 w-0 flex-1">
-                      <p className="text-sm font-medium text-muted-foreground">Total Listings Value</p>
-                      <p className="text-2xl font-semibold text-foreground" data-testid="stat-value">
-                        ${properties.reduce((sum: number, p) => sum + parseFloat(p.price), 0).toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                      <div className="w-8 h-8 bg-chart-4 rounded-md flex items-center justify-center">
-                        <Users className="w-4 h-4 text-white" />
-                      </div>
-                    </div>
-                    <div className="ml-5 w-0 flex-1">
-                      <p className="text-sm font-medium text-muted-foreground">Total Appointments</p>
-                      <p className="text-2xl font-semibold text-foreground" data-testid="stat-appointments">
-                        {appointments.length}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+        {/* Recent Properties */}
+        <DashboardSection
+          title="Recent Properties"
+          icon={Building2}
+          action={{
+            label: "Add Property",
+            onClick: handleAddProperty,
+            icon: Plus,
+          }}
+          className="mb-8"
+        >
+          {showPropertyForm ? (
+            <PropertyForm
+              property={editingProperty || undefined}
+              mode={editingProperty ? "edit" : "create"}
+              onSuccess={handleFormClose}
+              onCancel={handleFormClose}
+            />
+          ) : properties.length > 0 ? (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {properties.slice(0, 6).map((property) => (
+                <PropertyCard
+                  key={property.id}
+                  property={property as any}
+                  showEdit
+                  showDelete
+                  onEdit={() => handleEditProperty(property)}
+                  onDelete={() => handleDeleteProperty(property.id)}
+                />
+              ))}
             </div>
-
-            {/* Recent Activity */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Upcoming Showings</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {upcomingAppointments.length > 0 ? (
-                    <div className="space-y-4">
-                      {upcomingAppointments.slice(0, 5).map((appointment) => (
-                        <div key={appointment.id} className="flex items-center space-x-3" data-testid={`appointment-${appointment.id}`}>
-                          <div className="flex-shrink-0">
-                            <div className="w-10 h-10 bg-muted rounded-lg flex items-center justify-center">
-                              <span className="text-sm font-medium text-muted-foreground">
-                                {new Date(appointment.scheduledTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-foreground">{appointment.property.title}</p>
-                            <p className="text-sm text-muted-foreground">with {appointment.client.name}</p>
-                          </div>
-                          <div className="flex-shrink-0">
-                            <Badge variant={new Date(appointment.scheduledTime).toDateString() === new Date().toDateString() ? "default" : "secondary"}>
-                              {new Date(appointment.scheduledTime).toDateString() === new Date().toDateString() ? "Today" : "Upcoming"}
-                            </Badge>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-center py-4">No upcoming showings scheduled</p>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Property Performance</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {properties.length > 0 ? (
-                    <div className="space-y-4">
-                      {properties.slice(0, 5).map((property) => {
-                        const propertyAppointments = appointments.filter((apt) => apt.propertyId === property.id);
-                        return (
-                          <div key={property.id} className="flex items-center space-x-3" data-testid={`property-performance-${property.id}`}>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-foreground">{property.title}</p>
-                              <p className="text-sm text-muted-foreground">${parseFloat(property.price).toLocaleString()}</p>
-                            </div>
-                            <div className="flex-shrink-0">
-                              <span className="text-sm text-muted-foreground">
-                                {propertyAppointments.length} bookings
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-center py-4">No properties listed yet</p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="properties">
-            <div className="flex justify-between items-center mb-6">
-              <div>
-                <h2 className="text-2xl font-bold text-foreground">Your Properties</h2>
-                <p className="text-muted-foreground">Manage your property listings</p>
-              </div>
-              <LoadingButton 
-                onClick={handleAddProperty}
-                data-testid="button-add-property"
-              >
+          ) : (
+            <div className="text-center py-12">
+              <Building2 className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 mb-2">No properties yet</h3>
+              <p className="text-gray-600 mb-4">Start by adding your first property listing</p>
+              <Button onClick={handleAddProperty} className="bg-blue-500 hover:bg-blue-600">
                 <Plus className="w-4 h-4 mr-2" />
-                Add Property
-              </LoadingButton>
+                Add Your First Property
+              </Button>
             </div>
+          )}
+        </DashboardSection>
 
-            {showPropertyForm ? (
-              <PropertyForm 
-                property={editingProperty || undefined}
-                mode={editingProperty ? "edit" : "create"}
-                onSuccess={handleFormClose}
-                onCancel={handleFormClose}
-              />
-            ) : (
-              <>
-                {properties.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {properties.map((property) => (
-                      <PropertyCard 
-                        key={property.id} 
-                        property={{ ...property, agent: user }} 
-                        showBooking={false}
-                        showEdit={true}
-                        showDelete={true}
-                        onEdit={() => handleEditProperty(property)}
-                        onDelete={() => handleDeleteProperty(property.id)}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <Card>
-                    <CardContent className="text-center py-12">
-                      <Building2 className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-                      <h3 className="text-lg font-medium text-foreground mb-2">No properties yet</h3>
-                      <p className="text-muted-foreground mb-4">
-                        Start building your portfolio by adding your first property listing.
-                      </p>
-                      <LoadingButton 
-                        onClick={handleAddProperty}
-                        data-testid="button-add-first-property"
-                      >
-                        <Plus className="w-4 h-4 mr-2" />
-                        Add Your First Property
-                      </LoadingButton>
-                    </CardContent>
-                  </Card>
-                )}
-              </>
-            )}
-          </TabsContent>
-
-          <TabsContent value="appointments">
-            <div className="mb-6">
-              <h2 className="text-2xl font-bold text-foreground">Appointments</h2>
-              <p className="text-muted-foreground">Manage your scheduled showings</p>
-            </div>
-
-            {appointments.length > 0 ? (
-              <div className="space-y-4">
-                {appointments.map((appointment) => (
-                  <Card key={appointment.id} data-testid={`appointment-card-${appointment.id}`}>
-                    <CardContent className="p-6">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-4">
-                          <div className="w-12 h-12 bg-muted rounded-lg flex items-center justify-center">
-                            <Calendar className="w-6 h-6 text-muted-foreground" />
-                          </div>
-                          <div>
-                            <h3 className="font-semibold text-foreground">{appointment.property.title}</h3>
-                            <p className="text-sm text-muted-foreground">
-                              {new Date(appointment.scheduledTime).toLocaleDateString()} at{" "}
-                              {new Date(appointment.scheduledTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                            </p>
-                            <p className="text-sm text-muted-foreground">Client: {appointment.client.name}</p>
-                          </div>
+        {/* Upcoming Appointments */}
+        <DashboardSection title="Upcoming Appointments" icon={Calendar} className="mb-8">
+          {upcomingAppointments.length > 0 ? (
+            <div className="space-y-4">
+              {upcomingAppointments.slice(0, 5).map((appointment) => (
+                <Card key={appointment.id}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-4">
+                        <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                          <Calendar className="w-6 h-6 text-blue-600" />
                         </div>
-                        <Badge 
-                          variant={appointment.status === "scheduled" ? "default" : 
-                                  appointment.status === "completed" ? "secondary" : "destructive"}
-                        >
-                          {appointment.status}
-                        </Badge>
+                        <div>
+                          <h4 className="font-medium text-gray-900">{appointment.property.title}</h4>
+                          <p className="text-sm text-gray-600">
+                            {new Date(appointment.scheduledTime).toLocaleDateString()} at{" "}
+                            {new Date(appointment.scheduledTime).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                          <p className="text-sm text-gray-500">Client: {appointment.client.name}</p>
+                        </div>
                       </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            ) : (
+                      <Badge className="bg-green-100 text-green-800">{appointment.status}</Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8">
+              <Calendar className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-600">No upcoming appointments</p>
+            </div>
+          )}
+        </DashboardSection>
+
+        {/* License Section */}
+        <DashboardSection title="License Verification" icon={Award}>
+          {license ? (
+            <div className="space-y-6">
               <Card>
-                <CardContent className="text-center py-12">
-                  <Calendar className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-foreground mb-2">No appointments scheduled</h3>
-                  <p className="text-muted-foreground">
-                    Your scheduled showings will appear here once clients start booking.
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-
-          <TabsContent value="license">
-            <div className="max-w-2xl">
-              <h2 className="text-2xl font-bold text-foreground mb-6">License Verification</h2>
-              
-              {license ? (
-                <div className="space-y-6">
-                  <Card>
-                    <CardContent className="p-6">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                            license.status === "approved" ? "bg-chart-2" : 
-                            license.status === "pending" ? "bg-chart-4" : "bg-destructive"
-                          }`}>
-                            {license.status === "approved" ? (
-                              <CheckCircle className="w-5 h-5 text-white" />
-                            ) : (
-                              <Clock className="w-5 h-5 text-white" />
-                            )}
-                          </div>
-                          <div>
-                            <h3 className="text-lg font-medium text-foreground">
-                              License Status: {license.status === "approved" ? "Verified" : 
-                                             license.status === "pending" ? "Pending Review" : "Rejected"}
-                            </h3>
-                            <p className="text-sm text-muted-foreground">
-                              {license.status === "approved" && "Your license has been approved by our team"}
-                              {license.status === "pending" && "Your license is being reviewed by our team"}
-                              {license.status === "rejected" && "Your license application was rejected"}
-                            </p>
-                            {license.status === "rejected" && license.rejectionReason && (
-                              <div className="mt-2 p-3 bg-destructive/10 border border-destructive/20 rounded-md">
-                                <p className="text-sm font-medium text-destructive">Rejection Reason:</p>
-                                <p className="text-sm text-destructive/80">{license.rejectionReason}</p>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <Badge 
-                          className={
-                            license.status === "approved" ? "bg-chart-2 text-white" : 
-                            license.status === "pending" ? "bg-chart-4 text-white" : "bg-destructive text-white"
-                          }
-                        >
-                          {license.status}
-                        </Badge>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                          license.status === "approved"
+                            ? "bg-green-500"
+                            : license.status === "pending"
+                            ? "bg-yellow-500"
+                            : "bg-red-500"
+                        }`}
+                      >
+                        {license.status === "approved" ? (
+                          <CheckCircle className="w-5 h-5 text-white" />
+                        ) : (
+                          <Clock className="w-5 h-5 text-white" />
+                        )}
                       </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>License Information</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <dt className="text-sm font-medium text-muted-foreground">License Number</dt>
-                          <dd className="mt-1 text-sm text-foreground">{license.licenseNumber}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-sm font-medium text-muted-foreground">Issuing Authority</dt>
-                          <dd className="mt-1 text-sm text-foreground">{license.issuingAuthority}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-sm font-medium text-muted-foreground">Issue Date</dt>
-                          <dd className="mt-1 text-sm text-foreground">
-                            {new Date(license.issueDate).toLocaleDateString()}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-sm font-medium text-muted-foreground">Expiry Date</dt>
-                          <dd className="mt-1 text-sm text-foreground">
-                            {new Date(license.expiryDate).toLocaleDateString()}
-                          </dd>
-                        </div>
-                        {license.submissionCount && license.submissionCount > 1 && (
-                          <div>
-                            <dt className="text-sm font-medium text-muted-foreground">Submission Count</dt>
-                            <dd className="mt-1 text-sm text-foreground">{license.submissionCount}</dd>
+                      <div>
+                        <h3 className="text-lg font-medium text-gray-900">
+                          License Status:{" "}
+                          {license.status === "approved"
+                            ? "Verified"
+                            : license.status === "pending"
+                            ? "Pending Review"
+                            : "Rejected"}
+                        </h3>
+                        <p className="text-sm text-gray-600">
+                          {license.status === "approved" && "Your license has been approved by our team"}
+                          {license.status === "pending" && "Your license is being reviewed by our team"}
+                          {license.status === "rejected" && "Your license application was rejected"}
+                        </p>
+                        {license.status === "rejected" && license.rejectionReason && (
+                          <div className="mt-2 p-3 bg-red-100 border border-red-200 rounded-md">
+                            <p className="text-sm font-medium text-red-800">Rejection Reason:</p>
+                            <p className="text-sm text-red-700">{license.rejectionReason}</p>
                           </div>
                         )}
-                      </dl>
-                    </CardContent>
-                  </Card>
-                  
-                  {license.status === "rejected" && (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Resubmit License</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="text-sm text-muted-foreground mb-4">
-                          You can resubmit your license application with corrected information.
-                        </p>
-                        <LicenseForm onSuccess={() => window.location.reload()} isResubmission={true} />
-                      </CardContent>
-                    </Card>
-                  )}
-                </div>
-              ) : (
-                <LicenseForm onSuccess={() => window.location.reload()} />
+                      </div>
+                    </div>
+                    <Badge
+                      className={
+                        license.status === "approved"
+                          ? "bg-green-500 text-white"
+                          : license.status === "pending"
+                          ? "bg-yellow-500 text-white"
+                          : "bg-red-500 text-white"
+                      }
+                    >
+                      {license.status}
+                    </Badge>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>License Information</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">License Number</dt>
+                      <dd className="mt-1 text-sm text-gray-900">{license.licenseNumber}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Issuing Authority</dt>
+                      <dd className="mt-1 text-sm text-gray-900">{license.issuingAuthority}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Issue Date</dt>
+                      <dd className="mt-1 text-sm text-gray-900">
+                        {new Date(license.issueDate).toLocaleDateString()}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Expiry Date</dt>
+                      <dd className="mt-1 text-sm text-gray-900">
+                        {new Date(license.expiryDate).toLocaleDateString()}
+                      </dd>
+                    </div>
+                    {license.submissionCount && license.submissionCount > 1 && (
+                      <div>
+                        <dt className="text-sm font-medium text-gray-500">Submission Count</dt>
+                        <dd className="mt-1 text-sm text-gray-900">{license.submissionCount}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </CardContent>
+              </Card>
+
+              {license.status === "rejected" && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Resubmit License</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-gray-600 mb-4">
+                      You can resubmit your license application with corrected information.
+                    </p>
+                    <LicenseForm onSuccess={() => window.location.reload()} isResubmission={true} />
+                  </CardContent>
+                </Card>
               )}
             </div>
-          </TabsContent>
-        </Tabs>
+          ) : (
+            <LicenseForm onSuccess={() => window.location.reload()} />
+          )}
+        </DashboardSection>
       </div>
     </div>
   );

@@ -10,6 +10,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/navbar";
 import { RejectionDialog } from "@/components/rejection-dialog";
+import { User, PropertyWithAgent, AppointmentWithDetails } from "@/types";
+import { LicenseWithAgent } from "@/types/license";
 import { Users, Building2, Calendar, CheckCircle, X, Eye, AlertTriangle, Trash2 } from "lucide-react";
 
 export default function AdminDashboard() {
@@ -18,19 +20,19 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("overview");
   const [rejectionDialog, setRejectionDialog] = useState<{ open: boolean; licenseId: string | null }>({ open: false, licenseId: null });
 
-  const { data: users = [] } = useQuery({
+  const { data: users = [] } = useQuery<User[]>({
     queryKey: ["/api/admin/users"],
   });
 
-  const { data: properties = [] } = useQuery({
+  const { data: properties = [] } = useQuery<PropertyWithAgent[]>({
     queryKey: ["/api/properties"],
   });
 
-  const { data: appointments = [] } = useQuery({
+  const { data: appointments = [] } = useQuery<AppointmentWithDetails[]>({
     queryKey: ["/api/appointments"],
   });
 
-  const { data: pendingLicenses = [] } = useQuery({
+  const { data: pendingLicenses = [] } = useQuery<LicenseWithAgent[]>({
     queryKey: ["/api/admin/licenses"],
   });
 
@@ -59,10 +61,10 @@ export default function AdminDashboard() {
     return <div>Access denied. Admin role required.</div>;
   }
 
-  const agentUsers = users.filter((u: any) => u.role === "agent");
-  const clientUsers = users.filter((u: any) => u.role === "client");
-  const activeProperties = properties.filter((p: any) => p.isActive);
-  const thisMonthAppointments = appointments.filter((apt: any) => {
+  const agentUsers = users.filter((u) => u.role === "agent");
+  const clientUsers = users.filter((u) => u.role === "client");
+  const activeProperties = properties.filter((p) => p.isActive);
+  const thisMonthAppointments = appointments.filter((apt) => {
     const aptDate = new Date(apt.scheduledTime);
     const today = new Date();
     return aptDate.getMonth() === today.getMonth() && aptDate.getFullYear() === today.getFullYear();

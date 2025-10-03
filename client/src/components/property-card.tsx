@@ -1,16 +1,22 @@
+import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Heart, MapPin, Bed, Bath, Square, Edit, Trash2 } from "lucide-react";
+import { Heart, MapPin, Bed, Bath, Square, Edit, Trash2, Star, Calendar } from "lucide-react";
+import { PropertyWithAgent } from "@/types";
+import FavoritesButton from "@/components/favorites-button";
+import { useRecentlyViewed } from "@/hooks/use-smart-features";
 
 interface PropertyCardProps {
-  property: any;
+  property: PropertyWithAgent;
   showBooking?: boolean;
   showEdit?: boolean;
   showDelete?: boolean;
+  showFavorites?: boolean;
   onBooking?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  onClick?: () => void;
 }
 
 export default function PropertyCard({ 
@@ -18,80 +24,81 @@ export default function PropertyCard({
   showBooking = false, 
   showEdit = false,
   showDelete = false,
+  showFavorites = true,
   onBooking,
   onEdit,
-  onDelete
+  onDelete,
+  onClick
 }: PropertyCardProps) {
-  const getStatusBadge = () => {
-    if (property.isActive === false) {
-      return <Badge variant="secondary">Inactive</Badge>;
-    }
-    return <Badge className="bg-primary text-primary-foreground">Available</Badge>;
+  const { addToRecentlyViewed } = useRecentlyViewed();
+
+  const handleClick = () => {
+    addToRecentlyViewed(property);
+    onClick?.();
   };
+
 
   const formatPrice = (price: string | number) => {
     return `$${parseFloat(price.toString()).toLocaleString()}`;
   };
 
   return (
-    <Card className="overflow-hidden hover:shadow-md transition-shadow" data-testid={`property-card-${property.id}`}>
-      <div className="relative">
-        <img 
-          src={property.imageUrl || "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=600"} 
-          alt={property.title}
-          className="w-full h-64 object-cover"
-        />
-        <div className="absolute top-4 left-4">
-          {getStatusBadge()}
+    <Card className="overflow-hidden hover:shadow-xl transition-all duration-300 border-0 shadow-md group rounded-xl" data-testid={`property-card-${property.id}`}>
+      <Link to={`/property/${property.id}`} onClick={handleClick}>
+        <div className="relative cursor-pointer">
+          <img 
+            src={property.imageUrl || "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=600"} 
+            alt={property.title}
+            className="w-full h-64 object-cover rounded-t-xl group-hover:scale-105 transition-transform duration-300"
+          />
+          {showFavorites && (
+            <div className="absolute top-3 right-3">
+              <FavoritesButton property={property} size="sm" />
+            </div>
+          )}
         </div>
-        <div className="absolute top-4 right-4">
-          <Button size="sm" variant="ghost" className="w-8 h-8 p-0 bg-background/80 hover:bg-background">
-            <Heart className="w-4 h-4 text-muted-foreground" />
-          </Button>
-        </div>
-      </div>
+      </Link>
       
-      <CardContent className="p-6">
-        <div className="flex justify-between items-start mb-2">
-          <h3 className="text-lg font-semibold text-foreground line-clamp-1" data-testid={`property-title-${property.id}`}>
-            {property.title}
-          </h3>
-          <span className="text-xl font-bold text-foreground" data-testid={`property-price-${property.id}`}>
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between mb-2">
+          <div>
+            <h3 className="text-base font-semibold text-gray-900 line-clamp-1 mb-1" data-testid={`property-title-${property.id}`}>
+              {property.title}
+            </h3>
+            <div className="flex items-center text-gray-500 text-sm mb-2">
+              <MapPin className="w-3 h-3 mr-1" />
+              <span className="line-clamp-1">{property.address}</span>
+            </div>
+          </div>
+          <span className="text-lg font-bold text-gray-900" data-testid={`property-price-${property.id}`}>
             {formatPrice(property.price)}
           </span>
         </div>
         
-        <div className="flex items-center text-muted-foreground text-sm mb-4">
-          <MapPin className="w-4 h-4 mr-1" />
-          <span className="line-clamp-1">{property.address}</span>
-        </div>
-        
-        <div className="flex items-center space-x-4 text-sm text-muted-foreground mb-4">
-          <div className="flex items-center">
-            <Bed className="w-4 h-4 mr-1" />
-            <span>{property.bedrooms} bed{property.bedrooms !== 1 ? 's' : ''}</span>
-          </div>
-          <div className="flex items-center">
-            <Bath className="w-4 h-4 mr-1" />
-            <span>{property.bathrooms} bath{property.bathrooms !== 1 ? 's' : ''}</span>
-          </div>
+        <div className="flex items-center space-x-3 text-sm text-gray-600 mb-4">
+          <span>{property.bedrooms} bed</span>
+          <span>•</span>
+          <span>{property.bathrooms} bath</span>
           {property.squareFootage && (
-            <div className="flex items-center">
-              <Square className="w-4 h-4 mr-1" />
+            <>
+              <span>•</span>
               <span>{property.squareFootage} sq ft</span>
-            </div>
+            </>
           )}
         </div>
         
         <div className="flex items-center justify-between">
           {property.agent && (
             <div className="flex items-center space-x-2">
-              <div className="w-6 h-6 bg-muted rounded-full flex items-center justify-center">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {property.agent.name.split(' ').map((n: string) => n[0]).join('')}
-                </span>
+              <img 
+                src={`https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=32&h=32&fit=crop&crop=face`}
+                alt={property.agent.name}
+                className="w-6 h-6 rounded-full object-cover"
+              />
+              <div className="flex items-center">
+                <Star className="w-3 h-3 text-yellow-400 fill-current mr-1" />
+                <span className="text-xs font-medium text-gray-700">4.9</span>
               </div>
-              <span className="text-sm text-muted-foreground">{property.agent.name}</span>
             </div>
           )}
           
@@ -101,9 +108,9 @@ export default function PropertyCard({
                 size="sm" 
                 variant="outline"
                 onClick={onEdit}
+                className="rounded-lg"
                 data-testid={`button-edit-property-${property.id}`}
               >
-                <Edit className="w-4 h-4 mr-1" />
                 Edit
               </Button>
             )}
@@ -112,20 +119,26 @@ export default function PropertyCard({
                 size="sm" 
                 variant="outline"
                 onClick={onDelete}
+                className="rounded-lg"
                 data-testid={`button-delete-property-${property.id}`}
               >
-                <Trash2 className="w-4 h-4 mr-1" />
                 Delete
               </Button>
             )}
             {showBooking && (
               <Button 
                 size="sm"
-                onClick={onBooking}
                 disabled={!property.isActive}
-                data-testid={`button-book-showing-${property.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onBooking?.();
+                }}
+                className="bg-rose-500 hover:bg-rose-600 text-white rounded-lg px-4"
+                data-testid={`button-request-showing-${property.id}`}
               >
-                {property.isActive ? "Book Showing" : "Not Available"}
+                <Calendar className="h-3 w-3 mr-1" />
+                {property.isActive ? "Request Showing" : "Not Available"}
               </Button>
             )}
           </div>

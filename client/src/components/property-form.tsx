@@ -7,6 +7,7 @@ import { FormField, ValidatedInput } from "@/components/form-field";
 import { LoadingButton } from "@/components/loading-states";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { PropertyWithAgent } from "@/types";
 
 const propertySchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -23,22 +24,12 @@ type PropertyFormData = z.infer<typeof propertySchema>;
 interface PropertyFormProps {
   onSuccess?: () => void;
   onCancel?: () => void;
-  property?: Property;
+  property?: PropertyWithAgent | null;
   mode?: "create" | "edit";
+  onClose?: () => void;
 }
 
-interface Property {
-  id: string;
-  title: string;
-  description: string;
-  address: string;
-  price: string;
-  bedrooms: number;
-  bathrooms: number;
-  squareFootage?: number;
-}
-
-export function PropertyForm({ onSuccess, onCancel, property, mode = "create" }: PropertyFormProps) {
+export function PropertyForm({ onSuccess, onCancel, onClose, property, mode = "create" }: PropertyFormProps) {
   const { toast } = useToast();
 
   const {
@@ -50,9 +41,9 @@ export function PropertyForm({ onSuccess, onCancel, property, mode = "create" }:
     resolver: zodResolver(propertySchema),
     defaultValues: property ? {
       title: property.title,
-      description: property.description,
+      description: property.description || "",
       address: property.address,
-      price: property.price,
+      price: property.price.toString(),
       bedrooms: property.bedrooms.toString(),
       bathrooms: property.bathrooms.toString(),
       squareFootage: property.squareFootage?.toString() || "",
@@ -82,6 +73,7 @@ export function PropertyForm({ onSuccess, onCancel, property, mode = "create" }:
       queryClient.invalidateQueries({ queryKey: ["/api/agent/properties"] });
       reset();
       onSuccess?.();
+      onClose?.();
     },
     onError: (error: Error) => {
       toast({

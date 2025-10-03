@@ -8,10 +8,12 @@ import { ProtectedRoute } from "./lib/protected-route";
 import { ErrorBoundary } from "@/components/error-boundary";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing-page";
+import Properties from "@/pages/properties";
+import PropertyDetails from "@/pages/property-details";
 import AuthPage from "@/pages/auth-page";
-import AgentDashboard from "@/pages/agent-dashboard";
-import ClientDashboard from "@/pages/client-dashboard";
-import AdminDashboard from "@/pages/admin-dashboard";
+import { AgentRouter } from "@/pages/agent-router";
+import { ClientRouter } from "@/pages/client-router";
+import { AdminRouter } from "@/pages/admin-router";
 
 function App() {
   return (
@@ -22,20 +24,22 @@ function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
+                <Route path="/properties" element={<Properties />} />
+                <Route path="/property/:id" element={<PropertyDetails />} />
                 <Route path="/auth" element={<AuthPage />} />
-                <Route path="/agent" element={
+                <Route path="/agent/*" element={
                   <ProtectedRoute>
-                    <AgentDashboard />
+                    <AgentRouter />
                   </ProtectedRoute>
                 } />
-                <Route path="/client" element={
+                <Route path="/client/*" element={
                   <ProtectedRoute>
-                    <ClientDashboard />
+                    <ClientRouter />
                   </ProtectedRoute>
                 } />
-                <Route path="/admin" element={
+                <Route path="/admin/*" element={
                   <ProtectedRoute>
-                    <AdminDashboard />
+                    <AdminRouter />
                   </ProtectedRoute>
                 } />
                 <Route path="*" element={<NotFound />} />

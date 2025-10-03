@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import Navbar from "@/components/navbar";
 import PropertyCard from "@/components/property-card";
 import BookingModal from "@/components/booking-modal";
+import { PropertyWithAgent, AppointmentWithDetails } from "@/types";
 import { Search, Home, Calendar } from "lucide-react";
 
 export default function ClientDashboard() {
@@ -15,14 +16,14 @@ export default function ClientDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [priceRange, setPriceRange] = useState("");
   const [propertyType, setPropertyType] = useState("");
-  const [selectedProperty, setSelectedProperty] = useState<any>(null);
+  const [selectedProperty, setSelectedProperty] = useState<PropertyWithAgent | null>(null);
   const [showBookingModal, setShowBookingModal] = useState(false);
 
-  const { data: properties = [] } = useQuery({
+  const { data: properties = [] } = useQuery<PropertyWithAgent[]>({
     queryKey: ["/api/properties"],
   });
 
-  const { data: appointments = [] } = useQuery({
+  const { data: appointments = [] } = useQuery<AppointmentWithDetails[]>({
     queryKey: ["/api/appointments"],
   });
 
@@ -30,13 +31,13 @@ export default function ClientDashboard() {
     return <div>Access denied. Client role required.</div>;
   }
 
-  const filteredProperties = properties.filter((property: any) => {
+  const filteredProperties = properties.filter((property) => {
     const matchesSearch = !searchTerm || 
       property.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       property.address.toLowerCase().includes(searchTerm.toLowerCase());
     
     const matchesPrice = !priceRange || (() => {
-      const price = parseFloat(property.price);
+      const price = parseFloat(property.price.toString());
       switch (priceRange) {
         case "under-500k": return price < 500000;
         case "500k-1m": return price >= 500000 && price <= 1000000;
@@ -48,12 +49,12 @@ export default function ClientDashboard() {
     return matchesSearch && matchesPrice;
   });
 
-  const handleBooking = (property: any) => {
+  const handleBooking = (property: PropertyWithAgent) => {
     setSelectedProperty(property);
     setShowBookingModal(true);
   };
 
-  const upcomingAppointments = appointments.filter((apt: any) => 
+  const upcomingAppointments = appointments.filter((apt) => 
     apt.status === "scheduled" && new Date(apt.scheduledTime) > new Date()
   );
 
@@ -164,7 +165,7 @@ export default function ClientDashboard() {
 
         {filteredProperties.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredProperties.map((property: any) => (
+            {filteredProperties.map((property) => (
               <PropertyCard 
                 key={property.id} 
                 property={property} 
@@ -195,7 +196,7 @@ export default function ClientDashboard() {
           <div className="mt-12">
             <h2 className="text-xl font-semibold text-foreground mb-6">Your Upcoming Showings</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {upcomingAppointments.slice(0, 4).map((appointment: any) => (
+              {upcomingAppointments.slice(0, 4).map((appointment) => (
                 <Card key={appointment.id} data-testid={`upcoming-appointment-${appointment.id}`}>
                   <CardContent className="p-6">
                     <div className="flex items-center space-x-4">
